@@ -1,0 +1,77 @@
+import socket
+import threading
+
+KEY = 42  # simple XOR key (NOT secure)
+
+def encrypt(data: bytes) -> bytes:
+    return bytes([b ^ KEY for b in data])
+
+def handle_client(client_socket, target_host="example.com", target_port=80):
+    # connect to real destination
+    remote = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    remote.connect((target_host, target_port))
+
+    def forward(source, destination, decode=False):
+        while True:
+            data = source.recv(4096)
+            if not data:
+                break
+            if decode:
+                data = encrypt(data)
+            destination.send(data)
+
+    # two-way forwarding
+    threading.Thread(target=forward, args=(client_socket, remote, True)).start()
+    threading.Thread(target=forward, args=(remote, client_socket, False)).start()
+
+def main():
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("0.0.0.0", 9999))
+    server.listen(5)
+
+    print("Toy VPN Server running on port 9999...")
+
+    while True:
+        client_sock, addr = server.accept()
+        print("Client connected:", addr)
+        threading.Thread(target=handle_client, args=(client_sock,)).start()
+
+if __name__ == "__main__":
+    main()
+
+
+
+
+
+
+
+import socket
+
+KEY = 42
+
+def encrypt(data: bytes) -> bytes:
+    return bytes([b ^ KEY for b in data])
+
+def main():
+    server_ip = "127.0.0.1"  # change to VPN server IP
+    server_port = 9999
+
+    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client.connect((server_ip, server_port))
+
+    print("Connected to VPN tunnel.")
+    print("Type messages to send through tunnel:")
+
+    while True:
+        msg = input("> ")
+        if msg.lower() == "exit":
+            break
+
+        encrypted = encrypt(msg.encode())
+        client.send(encrypted)
+
+        response = client.recv(4096)
+        print("Response:", response)
+
+if __name__ == "__main__":
+    main()
